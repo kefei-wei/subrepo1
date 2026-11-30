@@ -1,0 +1,75 @@
+# ---------------------------------------------------------------------------
+# Email agent configuration. Edit the REPLACE / example values before running.
+# ---------------------------------------------------------------------------
+
+llm:                                 # your company's OpenAI-compatible endpoint
+  base_url: "REPLACE_WITH_GATEWAY_URL"   # e.g. https://llm.yourcompany.com/v1  (the part before /chat/completions)
+  model: "REPLACE_WITH_MODEL_NAME"       # run:  python email_agent.py --list-models
+  token_env: "REPLACE_WITH_YOUR_TOKEN_ENV_VAR_NAME"   # the NAME of the environment variable, not the token
+  auth_header: Authorization             # some gateways use e.g. "api-key"
+  auth_scheme: Bearer                    # set to "" if the header takes the raw token
+  structured_output: tools               # tools | json  (json if the endpoint doesn't support function calling)
+  temperature: 0                         # set to null for models that reject temperature
+  max_tokens: 1500
+  timeout_seconds: 120
+  ca_bundle: ""                          # path to your company's root CA .pem if you get SSL errors
+  extra_headers: {}
+
+# Your own email address. The digest is only ever sent to this address, and the
+# run stops if Outlook is signed in as anyone else. Strongly recommended.
+my_address: "REPLACE_WITH_YOUR_EMAIL_ADDRESS"
+
+# Context the model uses to judge what matters to you. Edit freely.
+about_me: |
+  Principal Software Engineer acting as tech lead and project manager for
+  satellite flight software (Ada, VectorCAST, GitLab, NPR 7150.2D).
+  Things that are usually urgent for me: test or integration blockers,
+  customer or program-office requests, review/approval requests with dates,
+  anything from my management chain.
+
+# Senders that always rank higher. Display name, full address, or "@domain".
+vip_senders:
+  - "manager.name@yourcompany.com"
+  # - "@customer-agency.gov"
+
+# Folders to read. Paths are relative to the top of your mailbox, e.g.
+# "Inbox" or "Inbox/Leadership". Run:  python email_agent.py --list-folders
+#   mode: analyze     -> threads are analyzed by Claude
+#         count_only  -> just counted in the digest (bots, CI, notifications)
+#         skip        -> ignored
+#   weight: 0-5, how much this folder matters to you (adds to the ranking)
+folders:
+  - {path: "Inbox",                   mode: analyze,    weight: 3}
+  - {path: "Inbox/EXAMPLE-Leadership", mode: analyze,    weight: 5}
+  - {path: "Inbox/EXAMPLE-Customer",   mode: analyze,    weight: 5}
+  - {path: "Inbox/EXAMPLE-Project",    mode: analyze,    weight: 4}
+  - {path: "Inbox/EXAMPLE-GitLab",     mode: count_only, weight: 1}
+  - {path: "Inbox/EXAMPLE-Newsletters", mode: skip,      weight: 0}
+
+# Your own replies give the model thread context (e.g. "already answered").
+include_sent_items: true
+
+collect:
+  first_run_lookback_hours: 48       # how far back the very first run looks
+  overlap_hours: 2                   # re-scan this much each run to catch late-arriving mail
+
+analysis:
+  window_days: 3                     # threads with new activity in this window get (re)analyzed
+  max_threads_per_run: 40            # cost cap per hourly run
+  max_messages_per_thread: 12
+  max_chars_per_message: 3000
+  max_chars_latest_message: 8000     # newest message keeps its quoted history for context
+
+digest:
+  subject_prefix: "[Email Digest]"   # also used to avoid re-reading the digests themselves
+  delivery: send                     # send | draft (save to Drafts) | file (only write digests/*.html)
+  open_item_days: 7                  # keep reminding you of open action items for this long
+  still_open_limit: 10
+  fyi_limit: 15
+  send_when_empty: true
+
+report:                              # python email_agent.py --report
+  new_hours: 24                      # activity in the last N hours counts as "new" (override with --hours)
+  with_digest: true                  # also write reports/latest.html every time a digest is built
+
+retention_days: 30                   # message bodies older than this are cleared from agent.db
